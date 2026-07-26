@@ -1,0 +1,507 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Encrypt / decrypt</title>
+<style>
+  :root {
+    --bg: #f5f4f1;
+    --surface: #ffffff;
+    --border: #ddd8ce;
+    --border-strong: #c7c0b2;
+    --text: #1c1b19;
+    --text-muted: #6b6459;
+    --text-faint: #97907f;
+    --accent: #0d6e68;
+    --accent-text: #ffffff;
+    --danger: #a23b26;
+    --danger-bg: #fbeae5;
+    --danger-border: #e6b7a5;
+    --ok-bg: #eaf1e6;
+    --ok-border: #b9d3ab;
+    --radius: 10px;
+    --mono: ui-monospace, "SF Mono", SFMono-Regular, Menlo, Consolas, monospace;
+    --sans: -apple-system, BlinkMacSystemFont, "SF Pro Text", ui-sans-serif, system-ui, sans-serif;
+  }
+  :root[data-theme="dark"] {
+    --bg: #17191a;
+    --surface: #202325;
+    --border: #33373a;
+    --border-strong: #45494c;
+    --text: #ebe9e5;
+    --text-muted: #a5aaad;
+    --text-faint: #6f7477;
+    --accent: #4fd1c9;
+    --accent-text: #0c1615;
+    --danger: #e5836f;
+    --danger-bg: #3a221d;
+    --danger-border: #5c352a;
+    --ok-bg: #1f2a1c;
+    --ok-border: #3a4d33;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      --bg: #17191a;
+      --surface: #202325;
+      --border: #33373a;
+      --border-strong: #45494c;
+      --text: #ebe9e5;
+      --text-muted: #a5aaad;
+      --text-faint: #6f7477;
+      --accent: #4fd1c9;
+      --accent-text: #0c1615;
+      --danger: #e5836f;
+      --danger-bg: #3a221d;
+      --danger-border: #5c352a;
+      --ok-bg: #1f2a1c;
+      --ok-border: #3a4d33;
+    }
+  }
+
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html { background: var(--bg); }
+  body { background: transparent; margin: 0; }
+  .wrap {
+    font-family: var(--sans);
+    color: var(--text);
+    max-width: 480px;
+    margin: 0 auto;
+    padding: 1.25rem 1rem calc(2.5rem + env(safe-area-inset-bottom));
+    display: flex;
+    flex-direction: column;
+    gap: 1.25rem;
+  }
+  .eyebrow {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    font-size: 12px;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--text-faint);
+  }
+  .eyebrow .dot {
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: var(--accent);
+    flex: none;
+  }
+  h1 {
+    font-size: 21px;
+    font-weight: 600;
+    margin: 0;
+    letter-spacing: -0.01em;
+    text-wrap: balance;
+  }
+  .sub {
+    font-size: 14px;
+    color: var(--text-muted);
+    line-height: 1.55;
+    margin: 0;
+  }
+  .tabs {
+    display: flex;
+    gap: 0.4rem;
+    border-bottom: 1px solid var(--border);
+  }
+  .tab {
+    font-family: var(--sans);
+    font-size: 15px;
+    font-weight: 600;
+    color: var(--text-muted);
+    background: none;
+    border: none;
+    border-bottom: 2px solid transparent;
+    padding: 0.7rem 0.3rem;
+    margin-bottom: -1px;
+    cursor: pointer;
+  }
+  .tab[aria-selected="true"] {
+    color: var(--accent);
+    border-bottom-color: var(--accent);
+  }
+  .card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 1.1rem;
+    display: flex;
+    flex-direction: column;
+    gap: 1rem;
+  }
+  label {
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--text-muted);
+    letter-spacing: 0.02em;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+  .field { display: flex; flex-direction: column; gap: 0.4rem; }
+  .key-row { display: flex; gap: 0.5rem; }
+  input[type="password"], input[type="text"], textarea {
+    font-family: var(--mono);
+    /* 16px minimum keeps iOS Safari from auto-zooming the page on focus */
+    font-size: 16px;
+    color: var(--text);
+    background: var(--bg);
+    border: 1px solid var(--border-strong);
+    border-radius: var(--radius);
+    padding: 0.65rem 0.7rem;
+    width: 100%;
+    line-height: 1.5;
+  }
+  input:focus, textarea:focus, button:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 1px;
+  }
+  textarea {
+    resize: none;
+    min-height: 4.5rem;
+    overflow-y: hidden;
+  }
+  .key-row input { flex: 1; min-width: 0; }
+  .icon-btn {
+    flex: none;
+    width: 2.75rem;
+    min-height: 2.75rem;
+    border: 1px solid var(--border-strong);
+    border-radius: var(--radius);
+    background: var(--surface);
+    color: var(--text-muted);
+    cursor: pointer;
+    font-size: 16px;
+  }
+  .icon-btn:hover { color: var(--text); border-color: var(--text-faint); }
+  button.primary {
+    font-family: var(--sans);
+    font-size: 15px;
+    font-weight: 600;
+    color: var(--accent-text);
+    background: var(--accent);
+    border: none;
+    border-radius: var(--radius);
+    padding: 0.85rem 1rem;
+    min-height: 2.75rem;
+    width: 100%;
+    cursor: pointer;
+  }
+  button.primary:active { opacity: 0.85; }
+  .result {
+    border-radius: var(--radius);
+    border: 1px solid var(--border);
+    padding: 0.75rem 0.85rem;
+    font-family: var(--mono);
+    font-size: 13.5px;
+    line-height: 1.6;
+    white-space: pre-wrap;
+    word-break: break-word;
+    min-height: 2.4rem;
+    color: var(--text-faint);
+  }
+  .result.ok {
+    background: var(--ok-bg);
+    border-color: var(--ok-border);
+    color: var(--text);
+  }
+  .result.err {
+    background: var(--danger-bg);
+    border-color: var(--danger-border);
+    color: var(--danger);
+    font-family: var(--sans);
+  }
+  .copy-row { display: flex; align-items: center; justify-content: space-between; }
+  .copy-row button {
+    font-family: var(--sans);
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--accent);
+    background: none;
+    border: none;
+    cursor: pointer;
+    padding: 0.6rem 0;
+    margin: -0.6rem 0;
+  }
+  .link-btn {
+    font-family: var(--sans);
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--accent);
+    background: none;
+    border: none;
+    cursor: pointer;
+    padding: 0.4rem 0;
+    margin: -0.4rem 0;
+  }
+  .panel[hidden] { display: none; }
+  .foot {
+    font-size: 12.5px;
+    color: var(--text-faint);
+    line-height: 1.6;
+  }
+  .foot code {
+    font-family: var(--mono);
+    background: var(--border);
+    border-radius: 4px;
+    padding: 0.05rem 0.3rem;
+    font-size: 12px;
+  }
+</style>
+</head>
+<body>
+
+<div class="wrap">
+  <div class="eyebrow"><span class="dot" aria-hidden="true"></span>AES-256-GCM &middot; runs only in this browser tab</div>
+  <div>
+    <h1>Encrypt / decrypt</h1>
+    <p class="sub">Nothing is sent anywhere &mdash; everything below runs locally using your browser's built-in Web Crypto API.</p>
+  </div>
+
+  <div class="card">
+    <div class="field">
+      <label for="key">Key <button class="link-btn" id="generateKeyBtn" type="button">Generate new key</button></label>
+      <div class="key-row">
+        <input id="key" type="password" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="base64-encoded 256-bit key" />
+        <button class="icon-btn" id="toggleKey" type="button" aria-label="Show key">&#128065;</button>
+      </div>
+    </div>
+
+    <div class="tabs" role="tablist">
+      <button class="tab" id="encryptTabBtn" role="tab" aria-selected="true" aria-controls="encryptPanel" type="button">Encrypt</button>
+      <button class="tab" id="decryptTabBtn" role="tab" aria-selected="false" aria-controls="decryptPanel" type="button">Decrypt</button>
+    </div>
+
+    <div class="panel" id="encryptPanel" role="tabpanel">
+      <div class="field">
+        <label for="plaintext">Text to encrypt <button class="link-btn" id="clearEncryptBtn" type="button">Clear</button></label>
+        <textarea id="plaintext" placeholder="Enter the message to encrypt"></textarea>
+      </div>
+      <button class="primary" id="encryptBtn" type="button" style="margin-top:1rem;">Encrypt</button>
+      <div class="field" style="margin-top:1rem;">
+        <div class="copy-row">
+          <label for="encryptOutput" style="margin:0;">Ciphertext</label>
+          <button id="copyEncryptBtn" type="button" style="display:none;">Copy</button>
+        </div>
+        <div class="result" id="encryptOutput">Result will appear here.</div>
+      </div>
+    </div>
+
+    <div class="panel" id="decryptPanel" role="tabpanel" hidden>
+      <div class="field">
+        <label for="ciphertext">Ciphertext <button class="link-btn" id="clearDecryptBtn" type="button">Clear</button></label>
+        <textarea id="ciphertext" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="Paste the encrypted text"></textarea>
+      </div>
+      <button class="primary" id="decryptBtn" type="button" style="margin-top:1rem;">Decrypt</button>
+      <div class="field" style="margin-top:1rem;">
+        <div class="copy-row">
+          <label for="decryptOutput" style="margin:0;">Decrypted text</label>
+          <button id="copyDecryptBtn" type="button" style="display:none;">Copy</button>
+        </div>
+        <div class="result" id="decryptOutput">Result will appear here.</div>
+      </div>
+    </div>
+  </div>
+
+  <p class="foot">Format: a URL-safe base64 string containing a 12-byte random nonce followed by the AES-GCM ciphertext and 16-byte tag, encrypted with a 32-byte key.</p>
+</div>
+
+<script>
+(function () {
+  const keyInput = document.getElementById('key');
+  const toggleKeyBtn = document.getElementById('toggleKey');
+  const generateKeyBtn = document.getElementById('generateKeyBtn');
+
+  const encryptTabBtn = document.getElementById('encryptTabBtn');
+  const decryptTabBtn = document.getElementById('decryptTabBtn');
+  const encryptPanel = document.getElementById('encryptPanel');
+  const decryptPanel = document.getElementById('decryptPanel');
+
+  const plaintextInput = document.getElementById('plaintext');
+  const encryptBtn = document.getElementById('encryptBtn');
+  const encryptOutput = document.getElementById('encryptOutput');
+  const copyEncryptBtn = document.getElementById('copyEncryptBtn');
+  const clearEncryptBtn = document.getElementById('clearEncryptBtn');
+
+  const ciphertextInput = document.getElementById('ciphertext');
+  const decryptBtn = document.getElementById('decryptBtn');
+  const decryptOutput = document.getElementById('decryptOutput');
+  const copyDecryptBtn = document.getElementById('copyDecryptBtn');
+  const clearDecryptBtn = document.getElementById('clearDecryptBtn');
+
+  function autoGrow(textarea) {
+    textarea.style.height = 'auto';
+    textarea.style.height = textarea.scrollHeight + 'px';
+  }
+  // Clearing the stale result on any input change avoids a decrypted/encrypted
+  // result lingering on screen next to text it no longer actually matches.
+  plaintextInput.addEventListener('input', function () {
+    autoGrow(plaintextInput);
+    setResult(encryptOutput, 'Result will appear here.', null);
+    copyEncryptBtn.style.display = 'none';
+  });
+  ciphertextInput.addEventListener('input', function () {
+    autoGrow(ciphertextInput);
+    setResult(decryptOutput, 'Result will appear here.', null);
+    copyDecryptBtn.style.display = 'none';
+  });
+
+  function selectTab(tab) {
+    const showEncrypt = tab === 'encrypt';
+    encryptTabBtn.setAttribute('aria-selected', String(showEncrypt));
+    decryptTabBtn.setAttribute('aria-selected', String(!showEncrypt));
+    encryptPanel.hidden = !showEncrypt;
+    decryptPanel.hidden = showEncrypt;
+    // Generating a fresh random key makes no sense when decrypting - you
+    // need the original key the message was encrypted with, not a new one.
+    generateKeyBtn.style.display = showEncrypt ? 'inline' : 'none';
+  }
+  encryptTabBtn.addEventListener('click', function () { selectTab('encrypt'); });
+  decryptTabBtn.addEventListener('click', function () { selectTab('decrypt'); });
+
+  toggleKeyBtn.addEventListener('click', function () {
+    const showing = keyInput.type === 'text';
+    keyInput.type = showing ? 'password' : 'text';
+    toggleKeyBtn.textContent = showing ? '\u{1F441}' : '\u{1F576}';
+    toggleKeyBtn.setAttribute('aria-label', showing ? 'Show key' : 'Hide key');
+  });
+
+  function bytesToB64url(bytes) {
+    let binary = '';
+    for (let i = 0; i < bytes.length; i++) binary += String.fromCharCode(bytes[i]);
+    return btoa(binary).replace(/\+/g, '-').replace(/\//g, '_');
+  }
+
+  function b64urlToBytes(b64url) {
+    let b64 = b64url.trim().replace(/-/g, '+').replace(/_/g, '/');
+    while (b64.length % 4) b64 += '=';
+    const binary = atob(b64);
+    const bytes = new Uint8Array(binary.length);
+    for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
+    return bytes;
+  }
+
+  generateKeyBtn.addEventListener('click', function () {
+    const keyBytes = crypto.getRandomValues(new Uint8Array(32));
+    keyInput.value = bytesToB64url(keyBytes);
+    keyInput.type = 'text';
+    toggleKeyBtn.textContent = '\u{1F576}';
+    toggleKeyBtn.setAttribute('aria-label', 'Hide key');
+  });
+
+  function setResult(el, text, state) {
+    el.textContent = text;
+    el.classList.remove('ok', 'err');
+    if (state) el.classList.add(state);
+  }
+
+  async function importKey(keyBytes, usage) {
+    return crypto.subtle.importKey('raw', keyBytes, { name: 'AES-GCM' }, false, [usage]);
+  }
+
+  async function encrypt() {
+    const keyValue = keyInput.value.trim();
+    const plaintextValue = plaintextInput.value;
+    copyEncryptBtn.style.display = 'none';
+
+    if (!keyValue || !plaintextValue) {
+      setResult(encryptOutput, 'Enter both a key and some text to encrypt.', 'err');
+      return;
+    }
+
+    try {
+      const keyBytes = b64urlToBytes(keyValue);
+      if (keyBytes.length !== 32) {
+        setResult(encryptOutput, 'That key decoded to ' + keyBytes.length + ' bytes - expected 32 (a 256-bit key). Generate a new one or check it was copied in full.', 'err');
+        return;
+      }
+
+      const nonce = crypto.getRandomValues(new Uint8Array(12));
+      const cryptoKey = await importKey(keyBytes, 'encrypt');
+      const ciphertextBuffer = await crypto.subtle.encrypt(
+        { name: 'AES-GCM', iv: nonce, tagLength: 128 },
+        cryptoKey,
+        new TextEncoder().encode(plaintextValue)
+      );
+
+      const combined = new Uint8Array(nonce.length + ciphertextBuffer.byteLength);
+      combined.set(nonce, 0);
+      combined.set(new Uint8Array(ciphertextBuffer), nonce.length);
+
+      setResult(encryptOutput, bytesToB64url(combined), 'ok');
+      copyEncryptBtn.style.display = 'inline';
+    } catch (err) {
+      setResult(encryptOutput, 'Could not encrypt. Check that the key is a valid base64 string.', 'err');
+    }
+  }
+
+  async function decrypt() {
+    const keyValue = keyInput.value.trim();
+    const ciphertextValue = ciphertextInput.value.trim();
+    copyDecryptBtn.style.display = 'none';
+
+    if (!keyValue || !ciphertextValue) {
+      setResult(decryptOutput, 'Enter both the key and the ciphertext.', 'err');
+      return;
+    }
+
+    try {
+      const keyBytes = b64urlToBytes(keyValue);
+      if (keyBytes.length !== 32) {
+        setResult(decryptOutput, 'That key decoded to ' + keyBytes.length + ' bytes - expected 32 (a 256-bit key). Check it was copied in full.', 'err');
+        return;
+      }
+
+      const combined = b64urlToBytes(ciphertextValue);
+      if (combined.length < 13) {
+        setResult(decryptOutput, 'That ciphertext is too short to contain a 12-byte nonce plus any data.', 'err');
+        return;
+      }
+      const nonce = combined.slice(0, 12);
+      const ciphertextAndTag = combined.slice(12);
+
+      const cryptoKey = await importKey(keyBytes, 'decrypt');
+      const plaintextBuffer = await crypto.subtle.decrypt(
+        { name: 'AES-GCM', iv: nonce, tagLength: 128 },
+        cryptoKey,
+        ciphertextAndTag
+      );
+      setResult(decryptOutput, new TextDecoder().decode(plaintextBuffer), 'ok');
+      copyDecryptBtn.style.display = 'inline';
+    } catch (err) {
+      setResult(decryptOutput, 'Could not decrypt. Check that the key and ciphertext match, and that both were copied in full (no missing characters or added whitespace).', 'err');
+    }
+  }
+
+  encryptBtn.addEventListener('click', encrypt);
+  decryptBtn.addEventListener('click', decrypt);
+
+  function wireCopy(button, el) {
+    button.addEventListener('click', function () {
+      navigator.clipboard.writeText(el.textContent).then(function () {
+        button.textContent = 'Copied';
+        setTimeout(function () { button.textContent = 'Copy'; }, 1200);
+      });
+    });
+  }
+  wireCopy(copyEncryptBtn, encryptOutput);
+  wireCopy(copyDecryptBtn, decryptOutput);
+
+  clearEncryptBtn.addEventListener('click', function () {
+    plaintextInput.value = '';
+    autoGrow(plaintextInput);
+    setResult(encryptOutput, 'Result will appear here.', null);
+    copyEncryptBtn.style.display = 'none';
+  });
+  clearDecryptBtn.addEventListener('click', function () {
+    ciphertextInput.value = '';
+    autoGrow(ciphertextInput);
+    setResult(decryptOutput, 'Result will appear here.', null);
+    copyDecryptBtn.style.display = 'none';
+  });
+})();
+</script>
+</body>
+</html>
