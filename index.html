@@ -213,6 +213,11 @@
     color: var(--danger);
     font-family: var(--sans);
   }
+  .result a {
+    color: inherit;
+    text-decoration: underline;
+    text-underline-offset: 2px;
+  }
   .copy-row { display: flex; align-items: center; justify-content: space-between; }
   .copy-row button {
     font-family: var(--sans);
@@ -397,6 +402,18 @@
     if (state) el.classList.add(state);
   }
 
+  // Decrypted messages from the detectors are pre-built HTML: the sender
+  // HTML-escapes every text field and only ever wraps an actual URL it
+  // constructed itself in an <a> tag (see common/html_utils.py) - never
+  // raw title/callsign text. So rendering the decrypted result directly as
+  // HTML is safe: anything that isn't a link the sender deliberately built
+  // is already escaped down to inert text by the time it gets here.
+  function setDecryptedResult(el, text, state) {
+    el.innerHTML = text;
+    el.classList.remove('ok', 'err');
+    if (state) el.classList.add(state);
+  }
+
   async function importKey(keyBytes, usage) {
     return crypto.subtle.importKey('raw', keyBytes, { name: 'AES-GCM' }, false, [usage]);
   }
@@ -468,7 +485,7 @@
         cryptoKey,
         ciphertextAndTag
       );
-      setResult(decryptOutput, new TextDecoder().decode(plaintextBuffer), 'ok');
+      setDecryptedResult(decryptOutput, new TextDecoder().decode(plaintextBuffer), 'ok');
       copyDecryptBtn.style.display = 'inline';
     } catch (err) {
       setResult(decryptOutput, 'Could not decrypt. Check that the key and ciphertext match, and that both were copied in full (no missing characters or added whitespace).', 'err');
