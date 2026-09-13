@@ -336,6 +336,48 @@
   const copyDecryptBtn = document.getElementById('copyDecryptBtn');
   const clearDecryptBtn = document.getElementById('clearDecryptBtn');
 
+  // Persists the key across page reloads (e.g. mobile Safari discarding a
+  // backgrounded tab) in this browser's local storage, expiring it after
+  // this long of inactivity - each successful restore refreshes the window,
+  // so it never expires as long as the tool keeps getting used at least this
+  // often, but goes stale on its own if abandoned.
+  const KEY_STORAGE_KEY = 'crypto_tool_key';
+  const KEY_STORAGE_TTL_MS = 3 * 24 * 60 * 60 * 1000; // 3 days
+
+  function saveKeyToStorage(value) {
+    try {
+      if (!value) {
+        localStorage.removeItem(KEY_STORAGE_KEY);
+        return;
+      }
+      localStorage.setItem(KEY_STORAGE_KEY, JSON.stringify({ value: value, savedAt: Date.now() }));
+    } catch (err) {
+      // Storage can be unavailable (private browsing, disabled, full) -
+      // persistence is a convenience, so just skip it rather than break.
+    }
+  }
+
+  function loadStoredKey() {
+    try {
+      const raw = localStorage.getItem(KEY_STORAGE_KEY);
+      if (!raw) return;
+      const stored = JSON.parse(raw);
+      if (!stored.value || typeof stored.savedAt !== 'number') return;
+      if (Date.now() - stored.savedAt > KEY_STORAGE_TTL_MS) {
+        localStorage.removeItem(KEY_STORAGE_KEY);
+        return;
+      }
+      keyInput.value = stored.value;
+      saveKeyToStorage(stored.value); // refresh the expiry window since it's being used
+    } catch (err) {
+      // Malformed/unavailable storage - just leave the key field empty.
+    }
+  }
+  loadStoredKey();
+  keyInput.addEventListener('input', function () {
+    saveKeyToStorage(keyInput.value.trim());
+  });
+
   function autoGrow(textarea) {
     textarea.style.height = 'auto';
     textarea.style.height = textarea.scrollHeight + 'px';
@@ -394,6 +436,7 @@
     keyInput.type = 'text';
     toggleKeyBtn.textContent = '\u{1F576}';
     toggleKeyBtn.setAttribute('aria-label', 'Hide key');
+    saveKeyToStorage(keyInput.value); // setting .value directly doesn't fire 'input'
   });
 
   function setResult(el, text, state) {
